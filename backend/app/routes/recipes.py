@@ -38,7 +38,25 @@ def _invoke_async_worker(
     background_tasks: BackgroundTasks,
     pipeline: RecipePipeline,
 ) -> None:
-    """Trigger async Worker Lambda in AWS or FastAPI BackgroundTasks locally."""
+    """Enqueue async processing via SQS (Terraform), Worker Lambda (SAM), or BackgroundTasks (local)."""
+    if settings.sqs_queue_url:
+        sqs_client = boto3.client("sqs", region_name=settings.aws_region)
+        try:
+            sqs_client.send_message(
+                QueueUrl=settings.sqs_queue_url,
+                MessageBody=json.dumps(payload.model_dump(mode="json")),
+            )
+            return
+        except (ClientError, BotoCoreError) as exc:
+            logger.exception("Failed enqueuing recipe_id=%s to SQS queue", payload.recipe_id)
+            raise HTTPException(
+                status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                detail=ApiError(
+                    code="QUEUE_DISPATCH_FAILED",
+                    message="Could not enqueue recipe processing job.",
+                ).model_dump(),
+            ) from exc
+
     if settings.worker_function_name:
         lambda_client = boto3.client("lambda", region_name=settings.aws_region)
         try:

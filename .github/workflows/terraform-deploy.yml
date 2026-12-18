@@ -1,0 +1,83 @@
+name: Deploy Andaaz Se via Terraform (OIDC)
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target AWS environment
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prod
+  push:
+    branches: [main]
+    paths:
+      - 'backend/**'
+      - 'agents/**'
+      - 'frontend/**'
+      - 'infrastructure/terraform/**'
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: terraform-${{ github.event.inputs.environment || 'dev' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy ${{ github.event.inputs.environment || 'dev' }}
+    if: vars.AWS_DEPLOY_ROLE_ARN != '' && vars.TF_STATE_BUCKET != ''
+    runs-on: ubuntu-latest
+    environment: ${{ github.event.inputs.environment || 'dev' }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: '1.10.5'
+
+      - name: Configure AWS Credentials via OIDC
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+
+      - name: Package Backend & Multimodal Agents for AWS Lambda
+        run: |
+          chmod +x infrastructure/terraform/scripts/package_backend.sh
+          ./infrastructure/terraform/scripts/package_backend.sh
+
+      - name: Terraform Init, Validate & Apply
+        working-directory: infrastructure/terraform
+        env:
+          TF_ENV: ${{ github.event.inputs.environment || 'dev' }}
+        run: |
+          terraform fmt -check -recursive
+          terraform init \
+            -backend-config="environments/${TF_ENV}/backend.hcl" \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}"
+          terraform validate
+          terraform plan \
+            -var-file="environments/${TF_ENV}/terraform.tfvars" \
+            -out=tfplan
+          terraform apply -auto-approve tfplan
+
+      - name: Build & Deploy React Frontend to S3 + CloudFront
+        run: |
+          chmod +x infrastructure/terraform/scripts/deploy_frontend.sh
+          ./infrastructure/terraform/scripts/deploy_frontend.sh

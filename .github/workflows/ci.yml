@@ -1,4 +1,4 @@
-name: Andaaz Se CI/CD
+name: Andaaz Se CI
 
 on:
   push:
@@ -7,7 +7,6 @@ on:
     branches: [main, develop]
 
 permissions:
-  id-token: write
   contents: read
 
 jobs:
@@ -28,12 +27,9 @@ jobs:
       - run: npm test
       - run: npm run build
 
-  backend-ci:
-    name: Backend Lint, Tests & SAM Validation
+  backend-and-agents-ci:
+    name: Backend & Agents Lint + Pytest
     runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: backend
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -41,31 +37,33 @@ jobs:
           python-version: '3.12'
           cache: 'pip'
           cache-dependency-path: backend/requirements-dev.txt
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check app tests
-      - run: pytest -v
-      - name: Validate CloudFormation / SAM Template
-        run: cfn-lint ../infrastructure/template.yaml -i E3002
+      - name: Install backend & agent dependencies
+        run: |
+          pip install -r backend/requirements-dev.txt
+          pip install -r agents/requirements.txt
+      - name: Lint backend
+        working-directory: backend
+        run: ruff check app tests
+      - name: Run backend tests
+        working-directory: backend
+        run: pytest -v
+      - name: Run root multimodal agents tests
+        run: pytest agents/tests -v
 
-  deploy-aws-dev:
-    name: Deploy Dev Stack via OIDC
-    needs: [frontend-ci, backend-ci]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+  terraform-ci:
+    name: Terraform Format & Validate
     runs-on: ubuntu-latest
-    environment: development
+    defaults:
+      run:
+        working-directory: infrastructure/terraform
     steps:
       - uses: actions/checkout@v4
-      - uses: aws-actions/setup-sam@v2
-      - uses: aws-actions/configure-aws-credentials@v4
+      - uses: hashicorp/setup-terraform@v3
         with:
-          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
-          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
-      - name: Build & Deploy SAM Application
-        working-directory: infrastructure
-        run: |
-          sam build --template-file template.yaml
-          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
-            --stack-name andaaz-se-dev \
-            --capabilities CAPABILITY_IAM \
-            --resolve-s3 \
-            --parameter-overrides EnvironmentName=dev BedrockRegion=${{ vars.BEDROCK_REGION || 'us-east-1' }}
+          terraform_version: '1.10.5'
+      - name: Check Terraform formatting
+        run: terraform fmt -check -recursive
+      - name: Initialize without remote backend
+        run: terraform init -backend=false
+      - name: Validate Terraform configuration
+        run: terraform validate

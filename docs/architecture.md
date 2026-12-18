@@ -1,54 +1,57 @@
-# Andaaz Se Architecture
+# Andaaz Se — AWS Serverless & Multimodal Architecture
 
-## Serverless Overview
-
-Andaaz Se uses a fully serverless AWS architecture designed for low idle cost, private media storage, and non-blocking asynchronous speech + AI processing.
+## System Architecture
 
 ```mermaid
 flowchart LR
-    UI["React Frontend (S3 + CloudFront)"] -->|"1. POST /upload-url"| APIGW["Amazon API Gateway (HTTP API)"]
-    APIGW --> APILambda["API Lambda (FastAPI + Mangum)"]
-    APILambda -->|"2. Create UPLOADING item"| DDB["Amazon DynamoDB (AndaazSeRecipes)"]
-    APILambda -->|"3. Pre-signed PUT URL"| UI
-    UI -->|"4. Direct PUT audio"| S3["Private Amazon S3 Bucket"]
-    UI -->|"5. POST /recipes/process"| APIGW
-    APILambda -->|"6. Async Event invoke"| Worker["Worker Lambda"]
-    Worker -->|"7. Batch job (gu-IN / hi-IN)"| Transcribe["Amazon Transcribe"]
-    Transcribe -->|"8. Transcript JSON"| S3
-    Worker -->|"9. Extract + Validate"| Agent["Strands Agent + Amazon Bedrock"]
-    Agent -->|"10. Structured Recipe + Andaz Meter"| DDB
-    UI -->|"11. Poll GET /recipes/:id/status & GET /recipes/:id"| APIGW
+    User["User Browser"] -->|HTTPS| CF["CloudFront + OAC"]
+    CF -->|Private Read| WebS3["Frontend S3 Bucket (Private)"]
+    User -->|"REST API (CORS)"| APIGW["API Gateway HTTP API v2"]
+    APIGW --> ApiLambda["API Lambda (FastAPI + Mangum)"]
+    ApiLambda -->|"1. Pre-signed PUT"| AudioS3["Audio S3 Bucket (Private + SSE)"]
+    User -->|"2. Direct PUT Audio"| AudioS3
+    ApiLambda -->|"3. Recipe Job CRUD"| DDB["DynamoDB (AndaazSeRecipes)"]
+    ApiLambda -->|"4. Enqueue Job"| SQS["SQS Processing Queue"]
+    SQS -->|Batch=1| WorkerLambda["Worker Lambda"]
+    SQS -->|"Max 3 Retries"| DLQ["SQS Dead Letter Queue"]
+    WorkerLambda -->|"5. Speech-to-Text"| Transcribe["Amazon Transcribe (gu-IN / hi-IN)"]
+    Transcribe -->|"6. Transcript JSON"| AudioS3
+    WorkerLambda -->|"7. Strands Agents"| Bedrock["Amazon Bedrock"]
+    WorkerLambda -->|"8. READY / FAILED"| DDB
+    Monitoring["CloudWatch Logs, Alarms & AWS Budgets"] -.-> ApiLambda & WorkerLambda & SQS
 ```
 
 ---
 
-## Asynchronous State Machine & Idempotency
+## AWS Resource Inventory (Managed by Terraform)
 
-Every recipe job transitions through strict DynamoDB states:
-
-`UPLOADING` → `UPLOADED` → `TRANSCRIBING` → `TRANSCRIBED` → `UNDERSTANDING` → `READY` (or `FAILED`)
-
-- Duplicate `POST /recipes/process` calls inspect the existing status and return `202 Accepted` idempotently without launching duplicate Transcribe jobs.
-- Worker transitions use DynamoDB `ConditionExpression` guards (`#cond_status IN (...)`) so concurrent invocations cannot overwrite or duplicate active work.
-
----
-
-## DynamoDB Key & GSI Design
-
-Table: `AndaazSeRecipes-{env}` (`PAY_PER_REQUEST`, Point-in-Time Recovery enabled)
-
-- **Primary Key**: `PK = USER#<owner_id>`, `SK = RECIPE#<recipe_id>`
-- **GSI 1 (`RecipeIdIndex`)**: Partition Key `recipe_id` — enables O(1) Query lookups for `/recipes/{id}`, `/recipes/{id}/status`, `PUT`, and `DELETE` without full-table scans.
-- **GSI 2 (`OwnerCreatedAtIndex`)**: Partition Key `PK`, Sort Key `created_at` — returns a user's recipes sorted newest-first via `Query(..., ScanIndexForward=False)`.
+| Module | AWS Resources | Purpose |
+|---|---|---|
+| `modules/frontend` | Private S3 bucket, SSE-S3, Public Access Block | Stores React `dist/` bundle |
+| `modules/cloudfront` | CloudFront Distribution, OAC, S3 Bucket Policy | HTTPS delivery + React Router SPA fallback (`403/404 -> /index.html`) |
+| `modules/s3` | Private Audio S3 bucket, CORS, TLS bucket policy, Lifecycle | Stores voice notes (`7d` expiry) & Transcribe JSON (`30d` expiry) |
+| `modules/dynamodb` | On-Demand Table (`PK`, `SK`), `RecipeIdIndex`, `OwnerCreatedAtIndex`, PITR | Stores recipe state, transcripts, ingredients, Andaz Meter |
+| `modules/sqs` | Processing Queue (`visibility = 360s`) + DLQ (`14d` retention) | Buffers async transcription & AI jobs reliably |
+| `modules/bedrock` | `aws_bedrock_foundation_models` check + scoped IAM policy | Restricts Bedrock invocation to configured `bedrock_model_id` |
+| `modules/iam` | `lambda_api` role, `lambda_worker` role, GitHub OIDC provider & role | Least-privilege IAM separation (only Worker can call Bedrock/Transcribe) |
+| `modules/lambda_api` | Python 3.12 Lambda (`app.main.handler`) + Log Group | Serves FastAPI endpoints via Mangum |
+| `modules/lambda_worker` | Python 3.12 Lambda (`app.worker.lambda_handler`) + SQS ESM | Runs Transcribe + Strands Agents + DynamoDB updates |
+| `modules/api_gateway` | HTTP API v2 + `$default` throttling + Access Logs | Public HTTPS API frontend integration |
+| `modules/monitoring` | CloudWatch Alarms (API errors, Worker errors, DLQ depth, age), SNS, Budget | Failure & cost alerting |
 
 ---
 
-## The Andaz Meter
+## Request, Audio Processing & AI Flows
 
-The Andaz Meter classifies each ingredient measurement into three states:
+1. **Upload Flow:** Browser calls `POST /upload-url` → API Lambda validates extension/size, creates `UPLOADING` record in DynamoDB, returns short-lived S3 pre-signed PUT URL → Browser uploads audio directly to private S3.
+2. **Async Queue Flow:** Browser calls `POST /recipes/process` → API Lambda verifies audio exists in S3, transitions status to `UPLOADED` idempotently, and enqueues `{ recipe_id, owner_id, s3_key, language }` onto SQS.
+3. **Worker & AI Flow:** Worker Lambda receives SQS message → marks `TRANSCRIBING` via DynamoDB `ConditionExpression` → runs Amazon Transcribe (`gu-IN` / `hi-IN`) → saves verbatim transcript (`TRANSCRIBED`) → runs Strands Agent + Amazon Bedrock (`UNDERSTANDING`) → validates zero-hallucination constraints & computes Andaz Meter → saves `READY` record (or `FAILED` with safe error code).
+4. **Multimodal Extension (`agents/`):** For video + audio recipes, `agents/orchestrator/main.py` coordinates `AudioAgent`, `VisionAgent` (FFmpeg frames + Bedrock multimodal), `TimestampAgent`, `MeasurementAgent` (`Weight = Volume * Density`), and `RecipeAgent`.
 
-1. **`explicit`**: Concrete numeric/spoken count with a standard culinary unit (e.g., *"2 cups wheat flour"*, *"ek chamach tel"*).
-2. **`estimated`**: Traditional non-standardized unit (e.g., *"do mutthi besan"*, *"ek katori dal"*) requiring user confirmation.
-3. **`not_specified`**: Approximate or taste-based expression (e.g., *"thoda sa namak"*, *"zarurat ke hisab se pani"*) where `quantity` and `unit` stay `null` and `original_phrase` is preserved verbatim.
+---
 
-`enforce_no_hallucinated_values` audits every AI output to guarantee vague phrases never receive silently fabricated quantities or cooking times.
+## IAM Security Model
+
+- **`lambda_api` role:** S3 `PutObject`/`GetObject`/`DeleteObject` on audio bucket, DynamoDB CRUD/Query on `RecipesTable`, `sqs:SendMessage` on processing queue. **Zero Bedrock or Transcribe access.**
+- **`lambda_worker` role:** `sqs:ReceiveMessage`/`DeleteMessage`, S3 read/write on audio bucket, DynamoDB `GetItem`/`UpdateItem`/`Query`, `transcribe:StartTranscriptionJob`/`GetTranscriptionJob`, and `bedrock:InvokeModel*` scoped strictly to `var.bedrock_model_id`.
+- **GitHub Actions OIDC:** Uses `sts:AssumeRoleWithWebIdentity` restricted to `repo:hdarji1912/Andazz-Se:ref:refs/heads/<branch>`—zero static IAM keys.

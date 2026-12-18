@@ -45,6 +45,8 @@ class Settings(BaseSettings):
     bedrock_temperature: float = Field(default=0.1, ge=0.0, le=1.0)
     bedrock_max_tokens: int = Field(default=4096, ge=256, le=16384)
 
+    # Async processing dispatch (SQS queue in Terraform; Worker Lambda or BackgroundTasks fallback)
+    sqs_queue_url: str = Field(default="")
     worker_function_name: str = Field(default="")
 
     @property

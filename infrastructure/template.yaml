@@ -1,9 +1,9 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: >
-  Andaaz Se - Serverless AI application converting Gujarati and Hindi cooking
-  voice notes into structured recipes using Amazon S3, Transcribe, Strands Agents,
-  Amazon Bedrock, API Gateway, Lambda, and DynamoDB.
+  LEGACY / LOCAL REFERENCE ONLY: Production and staging AWS deployments are managed
+  by Terraform at infrastructure/terraform/. Do not deploy both SAM and Terraform
+  into the same AWS account/environment.
 
 Parameters:
   EnvironmentName:
