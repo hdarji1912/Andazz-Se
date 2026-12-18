@@ -1,8 +1,8 @@
 project_name                = "andaaz-se"
 environment                 = "dev"
-aws_region                  = "ap-south-1"
-bedrock_region              = "ap-south-1"
-bedrock_model_id            = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
+aws_region                  = "us-east-2"
+bedrock_region              = "us-east-2"
+bedrock_model_id            = "us.anthropic.claude-3-5-sonnet-20241022-v2:0"
 lambda_api_memory_mb        = 512
 lambda_api_timeout_seconds  = 30
 lambda_worker_memory_mb     = 1024

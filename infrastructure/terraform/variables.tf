@@ -18,19 +18,19 @@ variable "environment" {
 variable "aws_region" {
   type        = string
   description = "Primary AWS region for S3, DynamoDB, API Gateway, SQS, Lambda, and Transcribe."
-  default     = "ap-south-1"
+  default     = "us-east-2"
 }
 
 variable "bedrock_region" {
   type        = string
   description = "AWS region hosting Amazon Bedrock model inference."
-  default     = "ap-south-1"
+  default     = "us-east-2"
 }
 
 variable "bedrock_model_id" {
   type        = string
   description = "Amazon Bedrock foundation model ID or cross-region inference profile ID."
-  default     = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
+  default     = "us.anthropic.claude-3-5-sonnet-20241022-v2:0"
 }
 
 variable "audio_bucket_name" {

@@ -33,7 +33,7 @@ Terraform remote state uses a dedicated encrypted, versioned S3 bucket with **S3
 ```bash
 cd infrastructure/terraform/bootstrap
 terraform init
-terraform apply -var="state_bucket_name=andaaz-se-tfstate-<your-account-id>" -var="aws_region=ap-south-1"
+terraform apply -var="state_bucket_name=andaaz-se-tfstate-<your-account-id>" -var="aws_region=us-east-2"
 ```
 
 3. Update `infrastructure/terraform/environments/dev/backend.hcl` and `environments/prod/backend.hcl` with your created `bucket` name.

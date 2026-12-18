@@ -16,7 +16,7 @@ provider "aws" {
 variable "aws_region" {
   type        = string
   description = "AWS region for the Terraform remote state bucket."
-  default     = "ap-south-1"
+  default     = "us-east-2"
 }
 
 variable "state_bucket_name" {

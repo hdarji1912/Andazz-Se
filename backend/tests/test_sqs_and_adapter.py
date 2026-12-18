@@ -30,8 +30,8 @@ def test_invoke_async_worker_sends_sqs_message_when_queue_configured(monkeypatch
     monkeypatch.setattr("app.routes.recipes.boto3.client", lambda svc, region_name=None: FakeSqsClient())
 
     settings = Settings(
-        aws_region="ap-south-1",
-        sqs_queue_url="https://sqs.ap-south-1.amazonaws.com/123456789012/andaaz-se-dev-recipe-queue",
+        aws_region="us-east-2",
+        sqs_queue_url="https://sqs.us-east-2.amazonaws.com/123456789012/andaaz-se-dev-recipe-queue",
     )
     payload = ProcessRecipeRequest(
         recipe_id="rec-12345678",

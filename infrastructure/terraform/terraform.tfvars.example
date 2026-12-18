@@ -1,8 +1,8 @@
 project_name               = "andaaz-se"
 environment                = "dev"
-aws_region                 = "ap-south-1"
-bedrock_region             = "ap-south-1"
-bedrock_model_id           = "apac.anthropic.claude-3-5-sonnet-20241022-v2:0"
+aws_region                 = "us-east-2"
+bedrock_region             = "us-east-2"
+bedrock_model_id           = "us.anthropic.claude-3-5-sonnet-20241022-v2:0"
 api_cors_origins           = ["http://localhost:5173", "http://127.0.0.1:5173"]
 cloudwatch_retention_days  = 14
 audio_expiration_days      = 7

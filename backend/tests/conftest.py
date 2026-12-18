@@ -12,7 +12,7 @@ os.environ.setdefault("AWS_ACCESS_KEY_ID", "testing")
 os.environ.setdefault("AWS_SECRET_ACCESS_KEY", "testing")
 os.environ.setdefault("AWS_SECURITY_TOKEN", "testing")
 os.environ.setdefault("AWS_SESSION_TOKEN", "testing")
-os.environ.setdefault("AWS_DEFAULT_REGION", "ap-south-1")
+os.environ.setdefault("AWS_DEFAULT_REGION", "us-east-2")
 
 from app.config import Settings
 
@@ -21,10 +21,10 @@ from app.config import Settings
 def test_settings() -> Settings:
     return Settings(
         app_env="test",
-        aws_region="ap-south-1",
+        aws_region="us-east-2",
         s3_bucket_name="andaaz-se-test-bucket",
         dynamodb_table_name="AndaazSeRecipesTest",
-        transcribe_region="ap-south-1",
+        transcribe_region="us-east-2",
         transcribe_poll_interval_seconds=1,
         transcribe_max_wait_seconds=15,
         bedrock_region="us-east-1",

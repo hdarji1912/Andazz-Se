@@ -96,7 +96,7 @@ npm run build
 
 1. **AWS Credentials**: Configure an IAM user/role locally (`aws configure`) or GitHub Actions OIDC role (`AWS_DEPLOY_ROLE_ARN`)—never commit `.env` or static keys.
 2. **Amazon Bedrock Model Access**: Enable access to the configured model (default `us.anthropic.claude-3-5-sonnet-20241022-v2:0`) in `BEDROCK_REGION` (`us-east-1` by default) in the AWS Bedrock console.
-3. **Supported Regions**: Ensure `AWS_REGION` / `TRANSCRIBE_REGION` supports Amazon Transcribe for `gu-IN` and `hi-IN` (e.g., `ap-south-1` Mumbai).
+3. **Supported Regions**: Ensure `AWS_REGION` / `TRANSCRIBE_REGION` supports Amazon Transcribe for `gu-IN` and `hi-IN` (e.g., `us-east-2` Ohio).
 4. **SAM CLI**: Install AWS SAM CLI (`sam --version`) to build and deploy `infrastructure/template.yaml`.
 
 See [docs/architecture.md](docs/architecture.md), [docs/api.md](docs/api.md), and [docs/deployment.md](docs/deployment.md) for full details.

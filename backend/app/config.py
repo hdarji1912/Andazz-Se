@@ -24,7 +24,7 @@ class Settings(BaseSettings):
     log_level: str = Field(default="INFO")
     cors_origins: str = Field(default="http://localhost:5173,http://127.0.0.1:5173")
 
-    aws_region: str = Field(default="ap-south-1")
+    aws_region: str = Field(default="us-east-2")
 
     s3_bucket_name: str = Field(default="andaaz-se-audio-dev")
     s3_upload_prefix: str = Field(default="uploads/")
@@ -36,7 +36,7 @@ class Settings(BaseSettings):
     dynamodb_table_name: str = Field(default="AndaazSeRecipes")
     dynamodb_endpoint_url: str = Field(default="")
 
-    transcribe_region: str = Field(default="ap-south-1")
+    transcribe_region: str = Field(default="us-east-2")
     transcribe_poll_interval_seconds: int = Field(default=3, ge=1, le=30)
     transcribe_max_wait_seconds: int = Field(default=240, ge=15, le=900)
 

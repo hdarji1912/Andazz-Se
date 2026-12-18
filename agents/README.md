@@ -24,8 +24,8 @@ cp .env.example .env
 ```
 
 Key environment variables (loaded via [config/settings.py](config/settings.py) using IAM role / environment credentials—never hardcode keys):
-- `AWS_REGION` (default `ap-south-1`)
-- `BEDROCK_REGION` (default `ap-south-1`)
+- `AWS_REGION` (default `us-east-2`)
+- `BEDROCK_REGION` (default `us-east-2`)
 - `BEDROCK_MODEL_ID` / `BEDROCK_VISION_MODEL_ID`
 - `S3_BUCKET_NAME`, `DYNAMODB_TABLE_NAME`, `SQS_QUEUE_URL` (provisioned by `infrastructure/terraform/`)
 - `FFMPEG_BINARY` (required on `PATH` when extracting frames from local video files)

@@ -3,8 +3,8 @@
 ## 1. Enable Amazon Bedrock Model Access
 
 Before applying Terraform or running inference:
-1. Open **AWS Console → Amazon Bedrock → Model access** in your target `bedrock_region` (default `ap-south-1`).
-2. Request/verify access for the model configured in `bedrock_model_id` (default `apac.anthropic.claude-3-5-sonnet-20241022-v2:0`).
+1. Open **AWS Console → Amazon Bedrock → Model access** in your target `bedrock_region` (default `us-east-2`, Ohio).
+2. Request/verify access for the model configured in `bedrock_model_id` (default `us.anthropic.claude-3-5-sonnet-20241022-v2:0`).
 
 ---
 
@@ -46,5 +46,5 @@ After your initial `terraform apply`:
 2. In GitHub Repository **Settings → Secrets and variables → Actions → Variables**, add:
    - `AWS_DEPLOY_ROLE_ARN` = `<github_deploy_role_arn>`
    - `TF_STATE_BUCKET` = `<your-bootstrap-state-bucket>`
-   - `AWS_REGION` = `ap-south-1`
+   - `AWS_REGION` = `us-east-2`
 3. `.github/workflows/ci.yml` validates code and Terraform on PRs/pushes; `.github/workflows/terraform-deploy.yml` deploys infrastructure, backend Lambda ZIP, and frontend S3/CloudFront automatically using temporary OIDC tokens (never long-lived IAM keys).

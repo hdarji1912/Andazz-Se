@@ -23,14 +23,14 @@ class AgentSettings(BaseSettings):
         extra="ignore",
     )
 
-    aws_region: str = Field(default="ap-south-1")
-    bedrock_region: str = Field(default="ap-south-1")
-    bedrock_model_id: str = Field(default="apac.anthropic.claude-3-5-sonnet-20241022-v2:0")
-    bedrock_vision_model_id: str = Field(default="apac.anthropic.claude-3-5-sonnet-20241022-v2:0")
+    aws_region: str = Field(default="us-east-2")
+    bedrock_region: str = Field(default="us-east-2")
+    bedrock_model_id: str = Field(default="us.anthropic.claude-3-5-sonnet-20241022-v2:0")
+    bedrock_vision_model_id: str = Field(default="us.anthropic.claude-3-5-sonnet-20241022-v2:0")
     bedrock_temperature: float = Field(default=0.1, ge=0.0, le=1.0)
     bedrock_max_tokens: int = Field(default=4096, ge=256, le=16384)
 
-    transcribe_region: str = Field(default="ap-south-1")
+    transcribe_region: str = Field(default="us-east-2")
     s3_bucket_name: str = Field(default="andaaz-se-audio-dev")
     dynamodb_table_name: str = Field(default="AndaazSeRecipes-dev")
     sqs_queue_url: str = Field(default="")
