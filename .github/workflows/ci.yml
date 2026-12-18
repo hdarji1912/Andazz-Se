@@ -1,0 +1,71 @@
+name: Andaaz Se CI/CD
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  frontend-ci:
+    name: Frontend Test & Build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  backend-ci:
+    name: Backend Lint, Tests & SAM Validation
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: backend/requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: ruff check app tests
+      - run: pytest -v
+      - name: Validate CloudFormation / SAM Template
+        run: cfn-lint ../infrastructure/template.yaml -i E3002
+
+  deploy-aws-dev:
+    name: Deploy Dev Stack via OIDC
+    needs: [frontend-ci, backend-ci]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    environment: development
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/setup-sam@v2
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION || 'ap-south-1' }}
+      - name: Build & Deploy SAM Application
+        working-directory: infrastructure
+        run: |
+          sam build --template-file template.yaml
+          sam deploy --no-confirm-changeset --no-fail-on-empty-changeset \
+            --stack-name andaaz-se-dev \
+            --capabilities CAPABILITY_IAM \
+            --resolve-s3 \
+            --parameter-overrides EnvironmentName=dev BedrockRegion=${{ vars.BEDROCK_REGION || 'us-east-1' }}

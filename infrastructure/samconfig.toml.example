@@ -1,0 +1,9 @@
+version = 0.1
+
+[default.deploy.parameters]
+stack_name = "andaaz-se-dev"
+region = "ap-south-1"
+confirm_changeset = true
+capabilities = "CAPABILITY_IAM"
+parameter_overrides = "EnvironmentName=dev BedrockRegion=us-east-1 CorsAllowOrigin=http://localhost:5173"
+resolve_s3 = true
